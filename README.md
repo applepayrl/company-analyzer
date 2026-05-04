@@ -16,10 +16,21 @@ Balance-sheet items use the **average** of beginning and ending year. Operators 
 ## Architecture
 
 - **No backend, no build step.** Pure HTML / CSS / ES modules.
-- **Data source:** SEC EDGAR.
-  - `data/company_tickers.json` — bundled snapshot for autocomplete (the live `www.sec.gov/files/company_tickers.json` does not serve CORS headers).
-  - `https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json` — fetched directly from the browser (CORS-enabled).
-- A handful of pre-fetched companyfacts files live in `data/facts/` purely as a sandbox-mode fallback; production hits SEC live.
+- **Data source:** SEC EDGAR — `data/company_tickers.json` (bundled, since `www.sec.gov` doesn't serve CORS headers) and the per-company `companyfacts` XBRL endpoint.
+
+### How the data fetch resolves
+
+For each company lookup, the client tries — in order:
+
+1. **Bundled snapshot** at `data/facts/CIK{cik}.json`. The repo ships slimmed-down companyfacts (only the tags this app uses, ~50–150 KB each) for ~30 of the largest US public companies — they load instantly with no network call.
+2. **Direct request** to `https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json`. Works when SEC's WAF accepts the browser's request (which is inconsistent in practice).
+3. **Public CORS proxies** (corsproxy.io, allorigins.win) as a last resort. These are flaky, rate-limited, and have size caps — treat them as best-effort.
+
+### Bundled tickers (out-of-the-box, no network)
+
+`AAPL · MSFT · GOOG/GOOGL · META · AMZN · NVDA · TSLA · BRK-B · V · MA · UNH · XOM · LLY · HD · COST · NFLX · ORCL · AVGO · AMD · INTC · DIS · BA · GS · CAT · WMT · JNJ · JPM · TW`
+
+To add more, edit the `TICKERS` list in [`scripts/bundle_facts.py`](scripts/bundle_facts.py) and re-run it. Refresh periodically to pick up newly-filed 10-Ks.
 
 ### File layout
 
@@ -35,7 +46,9 @@ js/
   tooltip.js          Hover (desktop) + long-press (mobile)
 data/
   company_tickers.json   Ticker → CIK index (refresh periodically)
-  facts/                 Optional fallback companyfacts (for offline)
+  facts/CIK*.json        Slim companyfacts for ~30 popular tickers
+scripts/
+  bundle_facts.py     Pre-fetch + slim companyfacts; refresh anytime
 ```
 
 ## Implementation notes

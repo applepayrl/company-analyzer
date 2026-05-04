@@ -65,21 +65,33 @@ async function tryFetch(url) {
 }
 
 export async function loadCompanyFacts(cik10) {
-  const direct = FACTS_URL(cik10);
-  // 1. Try SEC directly
-  const a = await tryFetch(direct);
-  if (a) return a;
-  // 2. Try CORS proxies in order
-  for (const proxy of PROXIES) {
-    const r = await tryFetch(proxy(direct));
-    if (r) return r;
-  }
-  // 3. Fall back to bundled local snapshot (sandbox / offline)
+  // 1. Try the bundled snapshot first — instant, no network, no CORS issues.
+  //    Covers ~30 of the largest US public companies. Refresh with
+  //    `python3 scripts/bundle_facts.py`.
   try {
     const local = await fetch(`data/facts/CIK${cik10}.json`);
     if (local.ok) return await local.json();
   } catch (_) {}
-  throw new Error('Failed to load filings from SEC EDGAR (direct and proxy fetches both failed).');
+
+  // 2. Try SEC directly. Works from environments SEC's WAF doesn't block.
+  const direct = FACTS_URL(cik10);
+  const a = await tryFetch(direct);
+  if (a) return a;
+
+  // 3. Try public CORS proxies as a last resort. These are flaky and rate-
+  //    limited; for reliable any-company support, deploy your own proxy
+  //    (see worker/ in the repo).
+  for (const proxy of PROXIES) {
+    const r = await tryFetch(proxy(direct));
+    if (r) return r;
+  }
+
+  throw new Error(
+    `Couldn't load filings for CIK${cik10}. SEC EDGAR's WAF blocks browser ` +
+    `requests from many origins, and public CORS proxies are unreliable. ` +
+    `This ticker isn't in the bundled snapshot — see the README for how to ` +
+    `add it or deploy a personal proxy.`
+  );
 }
 
 // Search tickers by query, returning ranked matches (max `limit`).

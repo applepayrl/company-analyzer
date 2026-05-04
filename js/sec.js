@@ -39,23 +39,47 @@ export async function loadTickers() {
   return list;
 }
 
-export async function loadCompanyFacts(cik10) {
-  // Try remote SEC API first (production path); fall back to bundled local snapshot
-  // if the remote fetch fails (used in sandboxed preview environments without
-  // outbound network).
+// Public CORS proxies, tried in order if the direct SEC request fails.
+// SEC's WAF appears to gate some browser requests inconsistently despite
+// returning CORS headers — these proxies relay the request server-side
+// with a proper User-Agent. They only see public 10-K filing data.
+const PROXIES = [
+  (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+  (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+];
+
+async function tryFetch(url) {
   try {
-    const res = await fetch(FACTS_URL(cik10));
+    const res = await fetch(url);
     if (res.ok) return await res.json();
-    if (res.status === 404) throw new Error('No XBRL data available for this company on SEC EDGAR.');
-    throw new Error(`Failed to load filings: ${res.status}`);
+    if (res.status === 404) {
+      const e = new Error('No XBRL data available for this company on SEC EDGAR.');
+      e.notFound = true;
+      throw e;
+    }
+    return null;
   } catch (err) {
-    // Try local fallback (only present for a handful of pre-bundled companies)
-    try {
-      const local = await fetch(`data/facts/CIK${cik10}.json`);
-      if (local.ok) return await local.json();
-    } catch (_) {}
-    throw err;
+    if (err.notFound) throw err;
+    return null;
   }
+}
+
+export async function loadCompanyFacts(cik10) {
+  const direct = FACTS_URL(cik10);
+  // 1. Try SEC directly
+  const a = await tryFetch(direct);
+  if (a) return a;
+  // 2. Try CORS proxies in order
+  for (const proxy of PROXIES) {
+    const r = await tryFetch(proxy(direct));
+    if (r) return r;
+  }
+  // 3. Fall back to bundled local snapshot (sandbox / offline)
+  try {
+    const local = await fetch(`data/facts/CIK${cik10}.json`);
+    if (local.ok) return await local.json();
+  } catch (_) {}
+  throw new Error('Failed to load filings from SEC EDGAR (direct and proxy fetches both failed).');
 }
 
 // Search tickers by query, returning ranked matches (max `limit`).

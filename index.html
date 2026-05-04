@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Company Analyzer — ROE Decompositions</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1>Company Analyzer</h1>
+    <p class="tagline">ROE decompositions from the latest 10-K filings</p>
+  </header>
+
+  <main>
+    <div class="search-wrap">
+      <input
+        type="text"
+        id="search"
+        class="search-input"
+        placeholder="Search by company name or ticker (e.g. Apple, AAPL)"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Company search"
+      >
+      <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+    </div>
+
+    <div id="status" class="status" hidden></div>
+
+    <div id="company-header" class="company-header" hidden>
+      <h2 id="company-name"></h2>
+      <p id="company-meta" class="company-meta"></p>
+    </div>
+
+    <section id="ratio1" class="ratio-section" hidden>
+      <h3 class="ratio-title">
+        Traditional DuPont:
+        <span class="formula">ROE = Profit Margin &times; Asset Turnover &times; Equity Multiplier</span>
+      </h3>
+      <div class="ratio-scroll">
+        <div class="ratio-grid grid-1" id="grid-1"></div>
+      </div>
+    </section>
+
+    <section id="ratio2" class="ratio-section" hidden>
+      <h3 class="ratio-title">
+        Operating Decomposition:
+        <span class="formula">ROE = Operating ROA + Spread &times; Net Financial Leverage</span>
+      </h3>
+      <div class="ratio-scroll">
+        <div class="ratio-grid grid-2" id="grid-2"></div>
+      </div>
+      <p class="ratio-note" id="ratio2-note"></p>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden role="tooltip"></div>
+
+  <footer class="site-footer">
+    <span>Data source: <a href="https://www.sec.gov/edgar" target="_blank" rel="noopener">SEC EDGAR</a></span>
+    <span class="footer-sep">·</span>
+    <span>Balances are averages of beginning and ending year</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
